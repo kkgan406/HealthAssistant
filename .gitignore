@@ -10,3 +10,4 @@ frontend/dist/
 frontend/.openapi.json
 playwright-report/
 test-results/
+evaluation/reports/
