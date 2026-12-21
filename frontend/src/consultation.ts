@@ -23,12 +23,13 @@ export interface Reply {
 export const MESSAGE_LIMIT = 2000
 export const PUBLIC_QUERY_LIMIT = 500
 export const REPLY_WAIT_HINT_MS = 3000
-export type ReplyProgress = 'waiting' | 'retrying' | 'slow' | 'reading'
+export type ReplyProgress = 'waiting' | 'retrying' | 'slow' | 'reading' | 'lookup'
 export const REPLY_PROGRESS_TEXT: Record<ReplyProgress, string> = {
   waiting: '正在等待回复…',
   retrying: '正在重试，等待回复…',
   slow: '仍在等待回复，请稍候。',
   reading: '正在读取回复…',
+  lookup: '服务端正在查询资料…',
 }
 const audiences = new Set(['general', 'adult', 'child', 'pregnancy'])
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i

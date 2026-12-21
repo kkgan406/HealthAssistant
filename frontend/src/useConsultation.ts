@@ -166,10 +166,13 @@ export function useConsultation() {
         clearReplyWaitTimer()
         replyProgress.value = 'reading'
       }
+      const onLookup = () => {
+        if (isCurrent(operation)) replyProgress.value = 'lookup'
+      }
       const reply = active
         ? conversationReply(await sendMessage(active.token, active.threadId, {
           message: text, request_id: pending.requestId, use_profile: pending.useProfile,
-        }, operation.signal, onHeaders), consent.value?.granted === true)
+        }, operation.signal, onHeaders, onLookup), consent.value?.granted === true)
         : publicReply(await askPublic({ query: text, audience: 'general' }, operation.signal, onHeaders))
       if (!isCurrent(operation)) return
       if (reply.orderStatus === 'denied' && consent.value?.granted) {

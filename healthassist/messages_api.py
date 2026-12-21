@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from contextvars import copy_context
@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials
 from opentelemetry.trace import Tracer
@@ -66,6 +66,7 @@ from healthassist.telemetry import (
     DIALOGUE_OPERATION,
     RISK_OPERATION,
     observe_dialogue_result,
+    observe_message_stream_error,
     trace_step,
 )
 
@@ -125,6 +126,7 @@ COMPOUND_MESSAGES = {
 MESSAGE_DEADLINE_SECONDS = 10.0
 MESSAGE_WRITEBACK_RESERVE_SECONDS = 1.0
 MESSAGE_WORKER_COUNT = 16
+MESSAGE_EVENT_MEDIA_TYPE = "application/x-ndjson"
 
 
 class MessageDeadlineExceeded(Exception):
@@ -204,6 +206,84 @@ class MessageWorkers:
         self._pool.shutdown(cancel_futures=True)
 
 
+class MessageEventResponse(StreamingResponse):
+    def __init__(
+        self,
+        task: asyncio.Task[RenderedMessage],
+        budget: MessageBudget,
+        request_id: UUID,
+    ) -> None:
+        self.message_task = task
+        super().__init__(
+            self.events(budget),
+            media_type=MESSAGE_EVENT_MEDIA_TYPE,
+            headers={
+                **NO_STORE,
+                "X-Accel-Buffering": "no",
+                "X-Request-ID": str(request_id),
+                "Vary": "Accept",
+            },
+        )
+
+    async def events(self, budget: MessageBudget) -> AsyncIterator[bytes]:
+        yield b'{"type":"progress","stage":"lookup"}\n'
+        try:
+            async with asyncio.timeout(max(0, budget.deadline - monotonic())):
+                rendered = await self.message_task
+                budget.ensure_active()
+        except (TimeoutError, MessageDeadlineExceeded):
+            status = 504
+        except HTTPException as error:
+            status = error.status_code
+        except Exception:
+            status = 500
+        else:
+            observe_dialogue_result(rendered.dialogue_route, rendered.dialogue_result)
+            yield b'{"type":"result","result":' + bytes(rendered.body) + b"}\n"
+            return
+        observe_message_stream_error(status)
+        yield bytes(JSONResponse({"type": "error", "status": status}).body) + b"\n"
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self.message_task.cancel()
+            await asyncio.gather(self.message_task, return_exceptions=True)
+
+
+async def wait_for_message_lookup(
+    operation: Callable[[Callable[[], None]], Awaitable[RenderedMessage]],
+    budget: MessageBudget,
+    request_id: UUID,
+) -> RenderedMessage | MessageEventResponse:
+    loop = asyncio.get_running_loop()
+    started = asyncio.Event()
+    lookup_started = asyncio.create_task(started.wait())
+
+    def notify_lookup() -> None:
+        loop.call_soon_threadsafe(started.set)
+
+    async def run() -> RenderedMessage:
+        return await operation(notify_lookup)
+
+    task = asyncio.create_task(run())
+    try:
+        done, _ = await asyncio.wait(
+            (lookup_started, task), return_when=asyncio.FIRST_COMPLETED
+        )
+        if task in done:
+            return task.result()
+        budget.ensure_active()
+        return MessageEventResponse(task, budget, request_id)
+    except BaseException:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        raise
+    finally:
+        lookup_started.cancel()
+
+
 @contextmanager
 def message_transaction(engine: Engine, budget: MessageBudget) -> Iterator[Connection]:
     budget.ensure_active()
@@ -269,6 +349,9 @@ def message_routes(
         "",
         response_model=MessageResponse,
         responses={
+            200: {
+                "content": {MESSAGE_EVENT_MEDIA_TYPE: {"schema": {"type": "string"}}}
+            },
             429: RATE_LIMIT_RESPONSE,
             504: {"description": "会话处理超过请求截止时间"},
         },
@@ -281,7 +364,7 @@ def message_routes(
         ],
         request: Request,
         response: Response,
-    ) -> JSONResponse:
+    ) -> Response:
         request_id = payload.request_id or uuid4()
         budget: MessageBudget = request.state.message_budget
         budget.request_id = request_id
@@ -295,17 +378,34 @@ def message_routes(
         ):
             rendered = render_guidance(thread_id, request_id, decision, response)
         else:
-            rendered = await workers.run(
-                lambda: process_message(
-                    thread_id,
-                    payload,
-                    credentials,
-                    budget,
-                    response,
-                    decision,
-                    request_id,
+
+            async def execute(
+                on_lookup: Callable[[], None] | None = None,
+            ) -> RenderedMessage:
+                return await workers.run(
+                    lambda: process_message(
+                        thread_id,
+                        payload,
+                        credentials,
+                        budget,
+                        response,
+                        decision,
+                        request_id,
+                        on_lookup,
+                    )
                 )
-            )
+
+            if decision is None and MESSAGE_EVENT_MEDIA_TYPE in {
+                value.strip().lower()
+                for value in request.headers.get("accept", "").split(",")
+            }:
+                answer = await wait_for_message_lookup(execute, budget, request_id)
+                if isinstance(answer, MessageEventResponse):
+                    return answer
+                rendered = answer
+            else:
+                rendered = await execute()
+        rendered.headers["Vary"] = "Accept"
         observe_dialogue_result(rendered.dialogue_route, rendered.dialogue_result)
         return rendered
 
@@ -317,6 +417,7 @@ def message_routes(
         response: Response,
         decision: NavigationDecision | None,
         request_id: UUID,
+        on_lookup: Callable[[], None] | None,
     ) -> RenderedMessage:
         budget.ensure_active()
         try:
@@ -353,6 +454,8 @@ def message_routes(
                 if lookups is None or dispatch is None:
                     raise unavailable()
                 tool_deadline = budget.deadline - MESSAGE_WRITEBACK_RESERVE_SECONDS
+                if on_lookup is not None:
+                    on_lookup()
                 if isinstance(dispatch, CompoundDispatch):
                     lookup = lookups.execute_compound(
                         user_id,

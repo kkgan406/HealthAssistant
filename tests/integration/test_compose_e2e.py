@@ -1,7 +1,9 @@
+import json
 import re
 import subprocess
 from os import environ
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -112,3 +114,57 @@ assert direct == 429, f"Untrusted peer's forwarded address changed its quota: {d
         timeout=30,
     )
     assert check.returncode == 0, check.stderr
+
+
+def test_m6_t05_compose_gateway_flushes_progress_before_the_query_finishes() -> None:
+    origin = environ.get("HEALTHASSIST_COMPOSE_TEST_ORIGIN")
+    token = environ.get("HEALTHASSIST_COMPOSE_TEST_TOKEN")
+    if (
+        not origin
+        or not token
+        or environ.get("HEALTHASSIST_COMPOSE_STREAMING_TEST") != "1"
+    ):
+        pytest.skip("Requires the isolated Compose streaming fixture")
+    assert urlsplit(origin).hostname == "127.0.0.1"
+    auth = {"Authorization": f"Bearer {token}"}
+    with httpx.Client(base_url=origin, timeout=3, trust_env=False) as client:
+        base = "/api/v1/conversations"
+        thread = client.post(base, headers=auth).raise_for_status().json()["thread_id"]
+        consent = "/api/v1/consents/order_personalization"
+        current = client.get(consent, headers=auth).raise_for_status().json()
+        client.put(
+            consent,
+            headers=auth,
+            json={"granted": True, "expected_version": current["version"]},
+        ).raise_for_status()
+        request = {"request_id": str(uuid4()), "message": "我最近买过什么？"}
+        path = f"{base}/{thread}/messages"
+        event_headers = {**auth, "Accept": "application/x-ndjson"}
+        with client.stream(
+            "POST", path, headers=event_headers, json=request
+        ) as response:
+            response.raise_for_status()
+            assert response.headers["Content-Type"].startswith("application/x-ndjson")
+            assert response.headers["X-Request-ID"] == request["request_id"]
+            frames = response.iter_lines()
+            assert json.loads(next(frames)) == {"type": "progress", "stage": "lookup"}
+            # Keep the real query blocked until the gateway has delivered progress.
+            client.post(
+                "/api/v1/_streaming_test/release", headers=auth
+            ).raise_for_status()
+            final = json.loads(next(frames))
+            assert list(frames) == []
+        assert final["type"] == "result"
+        assert final["result"]["status"] == "completed"
+        assert [
+            item["product_name"] for item in final["result"]["lookup"]["orders"]
+        ] == ["合成商品 A"]
+        assert (
+            client.post(path, headers=auth, json=request).raise_for_status().json()
+            == final["result"]
+        )
+        urgent = client.post(
+            path, headers=event_headers, json={"message": "胸痛、呼吸困难"}
+        ).raise_for_status()
+        assert urgent.headers["Content-Type"].startswith("application/json")
+        assert urgent.json()["status"] == "urgent_navigation"

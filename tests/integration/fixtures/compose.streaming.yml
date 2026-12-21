@@ -1,0 +1,17 @@
+services:
+  api:
+    volumes:
+      - ./tests/integration/fixtures/compose_streaming_app.py:/app/compose_streaming_app.py:ro
+    command:
+      - python
+      - -m
+      - uvicorn
+      - compose_streaming_app:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --no-access-log
+      - --proxy-headers
+      - --forwarded-allow-ips
+      - ${HEALTHASSIST_COMPOSE_PROXY_IP:-172.30.240.2}

@@ -1,6 +1,6 @@
 # 智康助手部署与故障手册
 
-版本 v0.8，2026-12-19。适用于本地合成演示及目标环境联验准备。
+版本 v0.9，2026-12-21。适用于本地合成演示及目标环境联验准备。
 
 ## 1. 本地合成演示
 
@@ -68,6 +68,29 @@ $env:HEALTHASSIST_COMPOSE_TEST_TOKEN = $env:HEALTHASSIST_DEMO_TOKEN_A
 ```
 
 复跑可信代理用例时，另启一份独立测试实例，设置 `HEALTHASSIST_PUBLIC_QUERIES_PER_MINUTE=1`，将项目名写入 `HEALTHASSIST_COMPOSE_PROXY_TEST_PROJECT`。测试增加一个临时 Docker 网络客户端，通过同一入口验证额度隔离，再直接从测试网络验证应用只接受可信代理的转发地址。
+
+### 查询进度经网关复跑
+
+在新的 PowerShell 会话中按上文生成测试密码、密钥和令牌。选择空闲的回环端口及未被使用的 Compose 项目名。如果同时运行其他 Compose 项目，按上文配置独立网段。仅在使用合成数据的测试项目中加载下列覆盖文件，其中的订单规划替身由测试控制。
+
+```powershell
+$streamingTestProject = 'healthassist-streaming-test'
+$env:HEALTHASSIST_COMPOSE_PORT = '18080'
+$streamingCompose = @(
+    '--env-file', '.env.example',
+    '-p', $streamingTestProject,
+    '-f', 'compose.yml',
+    '-f', 'tests/integration/fixtures/compose.streaming.yml'
+)
+docker compose @streamingCompose up --build -d --wait
+docker compose @streamingCompose run --rm --no-deps migrate python -m healthassist.seed_orders
+$env:HEALTHASSIST_COMPOSE_TEST_ORIGIN = "http://127.0.0.1:$env:HEALTHASSIST_COMPOSE_PORT"
+$env:HEALTHASSIST_COMPOSE_TEST_TOKEN = $env:HEALTHASSIST_DEMO_TOKEN_A
+$env:HEALTHASSIST_COMPOSE_STREAMING_TEST = '1'
+.\.venv\Scripts\python.exe -m pytest -q tests/integration/test_compose_e2e.py -k flushes_progress
+```
+
+测试在订单查询暂停时读取第一条 NDJSON 进度事件，收到后才放行查询，随后验证最终订单、同一请求 ID 的 JSON 重放和紧急导航。确认项目只含本次测试数据后，执行 `docker compose @streamingCompose down -v` 清理。目标环境联验应经过实际的 TLS 终止和负载均衡链路，检查进度到达客户端的时间早于完整结果。 [网关联验用例](tests/integration/test_compose_e2e.py)
 
 ### 存活与就绪检查
 

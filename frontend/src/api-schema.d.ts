@@ -1159,6 +1159,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageResponse"];
+                    "application/x-ndjson": string;
                 };
             };
             /** @description Validation Error */

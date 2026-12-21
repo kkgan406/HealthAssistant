@@ -2,7 +2,7 @@
 
 | 属性 | 内容 |
 | --- | --- |
-| 版本 | v0.5，待评审 |
+| 版本 | v0.7，待评审 |
 | 工作依据 | [产品需求](PRODUCT_REQUIREMENTS.md) · [技术与架构](ARCHITECTURE.md) · [开发规则](AGENTS.md) |
 | 规划口径 | M3 与 M4 的本地合成行为验收已完成，M5 的用户端与运营后台已通过本地联验。正式门禁仍待专业审核与目标环境联验。发布排期取决于人员、审核资源和外部接入确认 |
 
@@ -528,3 +528,11 @@ API 契约变更后，激活项目 Python 虚拟环境并执行 `npm run generat
 - Red 用 `python -m pytest -q tests/unit/test_handoff.py tests/e2e/api/test_handoff.py` 和 `npm run test:browser -- --workers 1 -g M6-T04` 验证预览、确认和入口尚未实现。
 - Green 阶段常规 Python 287 项通过、16 项按环境条件跳过。10 项前端单元、17 项 Playwright 用例通过，Ruff、Pyright、ESLint 和前端构建通过。合成数据验证资料撤回后旧预览失效、重复确认使用同一幂等键、客服不可用时没有工单，Chrome 和实际本机 API 验证了最小摘要与适配器返回的工单回执。
 - 合成联验使用注入的客服替身和既有消息存储。真实客服系统、授权移交字段和工单状态映射仍待目标系统确认。 [交接标准](PRODUCT_REQUIREMENTS.md#4-功能与验收矩阵) · [交接 HTTP 用例](tests/e2e/api/test_handoff.py)
+
+### 2026-12-21 · 服务端查询阶段事件
+
+- 关联 P1 体验、FR-10 与 M6-T05。已连接会话按 `Accept` 协商可选的 NDJSON。确实开始查询时发一条阶段事件，完整校验与写回后发最终回复。紧急导航、工具未派发的轮次与普通客户端沿用 JSON。
+- Red 运行 `npm run test:unit`、`npm run test:browser -- --workers 1 -g M6-T05` 和 `python -m pytest -q tests/e2e/api/test_conversation_tools.py -k m6_t05`，确认原入口只有终态 JSON，浏览器无法取得服务端阶段。
+- Green 阶段常规 Python 290 项通过、16 项按环境条件跳过。12 项前端单元与 18 项浏览器用例通过，Ruff、Pyright、ESLint 和前端构建通过。Chrome 访问实际本机 API 时先收到查询进度，放行合成查询后才看到最终引用，随后紧急导航通过 JSON 返回。超时回归验证 504 事件、失败追踪和会话未写入结果。
+- 隔离 Compose 使用真实 Nginx 和 PostgreSQL 复验。测试先通过同源网关收到进度事件，随后放行合成订单查询，核对本人订单、同请求 ID 重放和紧急导航 JSON 响应。3 项 Compose 联验通过。在测试网关忽略 `X-Accel-Buffering` 后，客户端在取得进度前读取超时。用原始镜像重建 API 和网关后，进度用例复验通过，测试容器、网络和数据卷已清理。
+- 常规 Python 回归 290 项通过，17 项按环境条件跳过。Ruff 与 Pyright 通过。目标环境仍需经实际代理链联验。正文逐段交付及真实客服接入另行验收。 [阶段验收标准](PRODUCT_REQUIREMENTS.md#4-功能与验收矩阵) · [网关复跑步骤](OPERATIONS.md#查询进度经网关复跑)

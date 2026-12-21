@@ -63,22 +63,40 @@ def test_m6_t05_stream_reports_lookup_before_final_safe_result(
         assert release.wait(5)
         return actual_lookup(self, *args, **kwargs)
 
-    monkeypatch.setattr(conversation_lookup.ConversationLookup, "execute_single", delayed_lookup)
-    with serve_benchmark(build()) as port, httpx.Client(
-        base_url=f"http://127.0.0.1:{port}", trust_env=False, timeout=8
-    ) as client:
-        thread = client.post(BASE, headers=auth_a).raise_for_status().json()["thread_id"]
+    monkeypatch.setattr(
+        conversation_lookup.ConversationLookup, "execute_single", delayed_lookup
+    )
+    with (
+        serve_benchmark(build()) as port,
+        httpx.Client(
+            base_url=f"http://127.0.0.1:{port}", trust_env=False, timeout=8
+        ) as client,
+    ):
+        thread = (
+            client.post(BASE, headers=auth_a).raise_for_status().json()["thread_id"]
+        )
         path = f"{BASE}/{thread}/messages"
         body = {"message": KNOWLEDGE, "request_id": str(uuid4())}
         try:
-            with client.stream("POST", path, json=body, headers={
-                **auth_a, "Accept": "application/x-ndjson",
-            }) as response:
-                assert response.headers["Content-Type"].startswith("application/x-ndjson")
+            with client.stream(
+                "POST",
+                path,
+                json=body,
+                headers={
+                    **auth_a,
+                    "Accept": "application/x-ndjson",
+                },
+            ) as response:
+                assert response.headers["Content-Type"].startswith(
+                    "application/x-ndjson"
+                )
                 assert response.headers["X-Accel-Buffering"] == "no"
                 assert response.headers["X-Request-ID"] == body["request_id"]
                 frames = response.iter_lines()
-                assert json.loads(next(frames)) == {"type": "progress", "stage": "lookup"}
+                assert json.loads(next(frames)) == {
+                    "type": "progress",
+                    "stage": "lookup",
+                }
                 release.set()
                 final = json.loads(next(frames))
                 assert list(frames) == []
@@ -93,6 +111,7 @@ def test_m6_t05_started_stream_returns_504_error_without_final_result(
     routed_app_factory: tuple[Callable[[], FastAPI], OrderPlannerStub, UUID],
     auth_a: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     build, _, _ = routed_app_factory
     release = Event()
@@ -101,10 +120,15 @@ def test_m6_t05_started_stream_returns_504_error_without_final_result(
         release.wait(5)
         return conversation_lookup.failed_lookup("knowledge", "timeout")
 
-    monkeypatch.setattr(conversation_lookup.ConversationLookup, "execute_single", blocked_lookup)
+    monkeypatch.setattr(
+        conversation_lookup.ConversationLookup, "execute_single", blocked_lookup
+    )
     monkeypatch.setattr(messages_api, "MESSAGE_DEADLINE_SECONDS", 0.7)
+    caplog.set_level(logging.INFO, logger=TRACE_LOGGER_NAME)
     with TestClient(build()) as client:
-        thread = client.post(BASE, headers=auth_a).raise_for_status().json()["thread_id"]
+        thread = (
+            client.post(BASE, headers=auth_a).raise_for_status().json()["thread_id"]
+        )
         try:
             result = client.post(
                 f"{BASE}/{thread}/messages",
@@ -115,6 +139,24 @@ def test_m6_t05_started_stream_returns_504_error_without_final_result(
                 {"type": "progress", "stage": "lookup"},
                 {"type": "error", "status": 504},
             ]
+            traces = [
+                json.loads(entry.getMessage())
+                for entry in caplog.records
+                if entry.name == TRACE_LOGGER_NAME
+            ]
+            completed = next(
+                entry
+                for entry in traces
+                if entry["trace_id"] == result.headers["X-Trace-ID"]
+                and entry["operation"] == "http.request"
+            )
+            assert completed["attributes"]["http.response.status_code"] == 200
+            assert completed["attributes"]["dialogue.stream_status"] == 504
+            assert completed["outcome"] == "server_error"
+            history = client.get(
+                f"{BASE}/{thread}/messages", headers=auth_a
+            ).raise_for_status()
+            assert history.json() == {"items": []}
         finally:
             release.set()
 
@@ -128,7 +170,9 @@ def test_m6_t05_urgent_and_unauthorized_requests_keep_json_envelope(
     assert urgent.headers["Content-Type"].startswith("application/json")
     assert urgent.json()["status"] == "urgent_navigation"
     denied = client.post(path, headers=headers, json={"message": KNOWLEDGE})
-    assert denied.status_code == 401 and denied.headers["Content-Type"].startswith("application/json")
+    assert denied.status_code == 401 and denied.headers["Content-Type"].startswith(
+        "application/json"
+    )
 
 
 @pytest.fixture

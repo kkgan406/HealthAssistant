@@ -1,6 +1,7 @@
 import type { components } from './api-schema'
 import { citationPath } from './consultation'
 import type { Citation } from './consultation'
+import { MESSAGE_EVENT_MEDIA_TYPE, MessageEventError, readMessageEvents } from './messageEvents'
 
 type Schemas = components['schemas']
 type RequestOptions = {
@@ -9,6 +10,7 @@ type RequestOptions = {
   method?: 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: object
   onHeaders?: () => void
+  accept?: string
 }
 
 const conversations = '/api/v1/conversations'
@@ -22,8 +24,8 @@ export class ApiError extends Error {
   }
 }
 
-export async function request<T>(path: string, options: RequestOptions): Promise<T> {
-  const headers = new Headers({ Accept: 'application/json' })
+async function fetchResponse(path: string, options: RequestOptions): Promise<Response> {
+  const headers = new Headers({ Accept: options.accept ?? 'application/json' })
   if (options.token) headers.set('Authorization', `Bearer ${options.token}`)
   if (options.body) headers.set('Content-Type', 'application/json')
   const response = await fetch(path, {
@@ -36,6 +38,11 @@ export async function request<T>(path: string, options: RequestOptions): Promise
   })
   if (!response.ok) throw new ApiError(response.status)
   options.onHeaders?.()
+  return response
+}
+
+export async function request<T>(path: string, options: RequestOptions): Promise<T> {
+  const response = await fetchResponse(path, options)
   return response.json() as Promise<T>
 }
 
@@ -78,11 +85,27 @@ export function askPublic(body: Schemas['KnowledgeSearchRequest'], signal: Abort
   return request<Schemas['GroundedAnswer']>('/api/v1/knowledge/answer', { method: 'POST', body, signal, onHeaders })
 }
 
-export function sendMessage(
+export async function sendMessage(
   token: string, threadId: string, body: Schemas['MessageRequest'], signal: AbortSignal, onHeaders?: () => void,
-) {
+  onLookup?: () => void,
+): Promise<Schemas['MessageResponse']> {
   const path = `${conversations}/${encodeURIComponent(threadId)}/messages`
-  return request<Schemas['MessageResponse']>(path, { token, method: 'POST', body, signal, onHeaders })
+  const options = { token, method: 'POST', body, signal, onHeaders } as const
+  if (!onLookup || !body.request_id) return request<Schemas['MessageResponse']>(path, options)
+
+  const response = await fetchResponse(path, {
+    ...options, accept: `${MESSAGE_EVENT_MEDIA_TYPE}, application/json`,
+  })
+  if (response.headers.get('content-type')?.split(';', 1)[0] !== MESSAGE_EVENT_MEDIA_TYPE) {
+    return response.json() as Promise<Schemas['MessageResponse']>
+  }
+  if (!response.body) throw new Error('Missing message stream')
+  try {
+    return await readMessageEvents(response.body, threadId, body.request_id, onLookup)
+  } catch (error) {
+    if (error instanceof MessageEventError) throw new ApiError(error.status)
+    throw error
+  }
 }
 
 export function saveTurnRating(

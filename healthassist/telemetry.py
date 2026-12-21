@@ -72,6 +72,9 @@ def safe_trace_attributes(attributes: Mapping[str, object]) -> dict[str, object]
     status = attributes.get("http.response.status_code")
     if type(status) is int and 100 <= status <= 599:
         fields["http.response.status_code"] = status
+    stream_status = attributes.get("dialogue.stream_status")
+    if type(stream_status) is int and 400 <= stream_status <= 599:
+        fields["dialogue.stream_status"] = stream_status
     return fields
 
 
@@ -79,7 +82,9 @@ def outcome_for(span: ReadableSpan, attributes: Mapping[str, object]) -> str:
     if span.name == HTTP_OPERATION:
         if span.status.status_code is StatusCode.ERROR:
             return "server_error"
-        status = attributes.get("http.response.status_code")
+        status = attributes.get(
+            "dialogue.stream_status", attributes.get("http.response.status_code")
+        )
         return (
             "client_error" if isinstance(status, int) and status >= 400 else "success"
         )
@@ -104,6 +109,10 @@ class RedactedTraceExporter(SpanExporter):
                     span.name,
                     {
                         **attributes,
+                        "http.response.status_code": attributes.get(
+                            "dialogue.stream_status",
+                            attributes.get("http.response.status_code"),
+                        ),
                         "dialogue.route": raw_attributes.get("dialogue.route"),
                         "dialogue.result": raw_attributes.get("dialogue.result"),
                     },
@@ -139,6 +148,13 @@ def create_tracer(metrics: OperationalMetrics | None = None) -> Tracer:
 def observe_dialogue_result(route: str, result: str) -> None:
     span = get_current_span()
     span.set_attributes({"dialogue.route": route, "dialogue.result": result})
+
+
+def observe_message_stream_error(status: int) -> None:
+    span = get_current_span()
+    span.set_attribute("dialogue.stream_status", status)
+    if status >= 500:
+        span.set_status(StatusCode.ERROR)
 
 
 @contextmanager
