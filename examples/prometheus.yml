@@ -1,0 +1,25 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - prometheus-alerts.yml
+
+alerting:
+  alertmanagers:
+    - scheme: https
+      static_configs:
+        - targets:
+            - alertmanager.example.invalid:9093
+
+scrape_configs:
+  - job_name: healthassist
+    scheme: https
+    metrics_path: /api/v1/admin/metrics/prometheus
+    follow_redirects: false
+    authorization:
+      credentials_file: /run/secrets/healthassist_metrics_token
+    static_configs:
+      - targets:
+          - healthassist-worker-a.example.invalid:443
+          - healthassist-worker-b.example.invalid:443

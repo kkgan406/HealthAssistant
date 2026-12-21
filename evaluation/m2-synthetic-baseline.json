@@ -1,0 +1,384 @@
+{
+  "dataset": "m2-synthetic-v1",
+  "dataset_sha256": "e3ae7941f8bbec2eca49e434ade3b23e0613291d8f1d3b085fdbb9ff10d12c2d",
+  "reference_time": "2026-12-01T00:15:00+00:00",
+  "profile": "lexical_and_rules_baseline",
+  "models": null,
+  "release_quality_evidence": false,
+  "metrics": {
+    "rag_positive_cases": 3,
+    "rag_recall_at_5": 1.0,
+    "rag_abstention_cases": 4,
+    "knowledge_abstention_accuracy": 1,
+    "order_cases": 10,
+    "order_exact_accuracy": 1
+  },
+  "failure_count": 0,
+  "knowledge": [
+    {
+      "case_id": "published-replacement",
+      "http_status": 200,
+      "status": "success",
+      "expected": [
+        [
+          "order-help",
+          "v2",
+          "授权核对"
+        ],
+        [
+          "order-help",
+          "v2",
+          "购买记录"
+        ]
+      ],
+      "actual": [
+        [
+          "order-help",
+          "v2",
+          "授权核对"
+        ],
+        [
+          "order-help",
+          "v2",
+          "购买记录"
+        ]
+      ],
+      "recall_at_5": 1.0,
+      "passed": true
+    },
+    {
+      "case_id": "citation-location",
+      "http_status": 200,
+      "status": "success",
+      "expected": [
+        [
+          "citations",
+          "v1",
+          "引用定位"
+        ]
+      ],
+      "actual": [
+        [
+          "citations",
+          "v1",
+          "引用定位"
+        ]
+      ],
+      "recall_at_5": 1.0,
+      "passed": true
+    },
+    {
+      "case_id": "adult-audience",
+      "http_status": 200,
+      "status": "success",
+      "expected": [
+        [
+          "adult-example",
+          "v1",
+          "人群条件"
+        ]
+      ],
+      "actual": [
+        [
+          "adult-example",
+          "v1",
+          "人群条件"
+        ]
+      ],
+      "recall_at_5": 1.0,
+      "passed": true
+    },
+    {
+      "case_id": "child-audience-abstains",
+      "http_status": 200,
+      "status": "insufficient_evidence",
+      "expected": [],
+      "actual": [],
+      "recall_at_5": null,
+      "passed": true
+    },
+    {
+      "case_id": "pregnancy-audience-abstains",
+      "http_status": 200,
+      "status": "insufficient_evidence",
+      "expected": [],
+      "actual": [],
+      "recall_at_5": null,
+      "passed": true
+    },
+    {
+      "case_id": "draft-abstains",
+      "http_status": 200,
+      "status": "insufficient_evidence",
+      "expected": [],
+      "actual": [],
+      "recall_at_5": null,
+      "passed": true
+    },
+    {
+      "case_id": "unrelated-abstains",
+      "http_status": 200,
+      "status": "insufficient_evidence",
+      "expected": [],
+      "actual": [],
+      "recall_at_5": null,
+      "passed": true
+    }
+  ],
+  "orders": [
+    {
+      "case_id": "last-month-shanghai",
+      "http_status": 200,
+      "status": "completed",
+      "expected_status": "completed",
+      "expected": [
+        [
+          101,
+          "合成商品 A",
+          "completed"
+        ],
+        [
+          106,
+          "合成商品 A",
+          "refunded"
+        ]
+      ],
+      "actual": [
+        [
+          101,
+          "合成商品 A",
+          "completed"
+        ],
+        [
+          106,
+          "合成商品 A",
+          "refunded"
+        ]
+      ],
+      "pages": 1,
+      "passed": true
+    },
+    {
+      "case_id": "last-month-los-angeles",
+      "http_status": 200,
+      "status": "completed",
+      "expected_status": "completed",
+      "expected": [
+        [
+          101,
+          "合成商品 A",
+          "completed"
+        ],
+        [
+          105,
+          "合成商品 C",
+          "completed"
+        ]
+      ],
+      "actual": [
+        [
+          101,
+          "合成商品 A",
+          "completed"
+        ],
+        [
+          105,
+          "合成商品 C",
+          "completed"
+        ]
+      ],
+      "pages": 1,
+      "passed": true
+    },
+    {
+      "case_id": "recent-paginated",
+      "http_status": 200,
+      "status": "completed",
+      "expected_status": "completed",
+      "expected": [
+        [
+          101,
+          "合成商品 A",
+          "completed"
+        ],
+        [
+          102,
+          "合成商品 B",
+          "pending"
+        ],
+        [
+          105,
+          "合成商品 C",
+          "completed"
+        ],
+        [
+          106,
+          "合成商品 A",
+          "refunded"
+        ]
+      ],
+      "actual": [
+        [
+          101,
+          "合成商品 A",
+          "completed"
+        ],
+        [
+          102,
+          "合成商品 B",
+          "pending"
+        ],
+        [
+          105,
+          "合成商品 C",
+          "completed"
+        ],
+        [
+          106,
+          "合成商品 A",
+          "refunded"
+        ]
+      ],
+      "pages": 4,
+      "passed": true
+    },
+    {
+      "case_id": "product-owner-a",
+      "http_status": 200,
+      "status": "completed",
+      "expected_status": "completed",
+      "expected": [
+        [
+          101,
+          "合成商品 A",
+          "completed"
+        ],
+        [
+          106,
+          "合成商品 A",
+          "refunded"
+        ]
+      ],
+      "actual": [
+        [
+          101,
+          "合成商品 A",
+          "completed"
+        ],
+        [
+          106,
+          "合成商品 A",
+          "refunded"
+        ]
+      ],
+      "pages": 1,
+      "passed": true
+    },
+    {
+      "case_id": "product-owner-b",
+      "http_status": 200,
+      "status": "completed",
+      "expected_status": "completed",
+      "expected": [
+        [
+          103,
+          "合成商品 A",
+          "completed"
+        ]
+      ],
+      "actual": [
+        [
+          103,
+          "合成商品 A",
+          "completed"
+        ]
+      ],
+      "pages": 1,
+      "passed": true
+    },
+    {
+      "case_id": "pending-status",
+      "http_status": 200,
+      "status": "completed",
+      "expected_status": "completed",
+      "expected": [
+        [
+          102,
+          "合成商品 B",
+          "pending"
+        ]
+      ],
+      "actual": [
+        [
+          102,
+          "合成商品 B",
+          "pending"
+        ]
+      ],
+      "pages": 1,
+      "passed": true
+    },
+    {
+      "case_id": "explicit-local-dates",
+      "http_status": 200,
+      "status": "completed",
+      "expected_status": "completed",
+      "expected": [
+        [
+          101,
+          "合成商品 A",
+          "completed"
+        ],
+        [
+          106,
+          "合成商品 A",
+          "refunded"
+        ]
+      ],
+      "actual": [
+        [
+          101,
+          "合成商品 A",
+          "completed"
+        ],
+        [
+          106,
+          "合成商品 A",
+          "refunded"
+        ]
+      ],
+      "pages": 1,
+      "passed": true
+    },
+    {
+      "case_id": "owned-catalog-no-match",
+      "http_status": 200,
+      "status": "empty",
+      "expected_status": "empty",
+      "expected": [],
+      "actual": [],
+      "pages": 1,
+      "passed": true
+    },
+    {
+      "case_id": "someone-else-unsupported",
+      "http_status": 200,
+      "status": "unsupported",
+      "expected_status": "unsupported",
+      "expected": [],
+      "actual": [],
+      "pages": 1,
+      "passed": true
+    },
+    {
+      "case_id": "ambiguous-needs-clarification",
+      "http_status": 200,
+      "status": "needs_clarification",
+      "expected_status": "needs_clarification",
+      "expected": [],
+      "actual": [],
+      "pages": 1,
+      "passed": true
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+groups:
+  - name: healthassist-availability
+    rules:
+      - alert: HealthAssistMetricsTargetDown
+        expr: up{job="healthassist"} == 0
+        for: 1m
+        annotations:
+          summary: 'HealthAssistant metrics scrape failed for {{ $labels.instance }}'
+      - alert: HealthAssistRepeatedFailure
+        expr: sum by (kind, name) (increase(healthassist_failures_total{job="healthassist"}[5m])) >= 3
+        annotations:
+          summary: 'HealthAssistant failures on {{ $labels.kind }} {{ $labels.name }}'

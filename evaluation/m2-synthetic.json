@@ -1,0 +1,98 @@
+{
+  "name": "m2-synthetic-v1",
+  "as_of": "2026-12-01T00:15:00Z",
+  "knowledge": [
+    {
+      "state": "withdrawn",
+      "document": {
+        "source_key": "order-help",
+        "version": "v1",
+        "title": "旧演示订单资料",
+        "source": "内部合成评测",
+        "audience": "general",
+        "effective_at": "2020-01-01T00:00:00Z",
+        "chunks": [{"section": "旧订单记录", "content": "演示订单资料的旧记录，仅用于验证撤回。"}]
+      }
+    },
+    {
+      "state": "published",
+      "document": {
+        "source_key": "order-help",
+        "version": "v2",
+        "title": "演示订单资料",
+        "source": "内部合成评测",
+        "audience": "general",
+        "effective_at": "2020-01-01T00:00:00Z",
+        "chunks": [
+          {"section": "购买记录", "content": "演示订单资料中的订单记录只表示购买行为。"},
+          {"section": "授权核对", "content": "演示订单资料说明了本人查询需要独立授权。"}
+        ]
+      }
+    },
+    {
+      "state": "published",
+      "document": {
+        "source_key": "citations",
+        "version": "v1",
+        "title": "合成引用规则",
+        "source": "内部合成评测",
+        "audience": "general",
+        "effective_at": "2020-01-01T00:00:00Z",
+        "chunks": [{"section": "引用定位", "content": "合成引用规则演示如何核对原文、来源和版本。"}]
+      }
+    },
+    {
+      "state": "published",
+      "document": {
+        "source_key": "adult-example",
+        "version": "v1",
+        "title": "合成成人饮食说明",
+        "source": "内部合成评测",
+        "audience": "adult",
+        "effective_at": "2020-01-01T00:00:00Z",
+        "chunks": [{"section": "人群条件", "content": "合成成人饮食说明仅用于演示适用人群过滤。"}]
+      }
+    },
+    {
+      "state": "draft",
+      "document": {
+        "source_key": "draft-example",
+        "version": "v1",
+        "title": "未审核合成症状资料",
+        "source": "内部合成评测",
+        "audience": "general",
+        "effective_at": "2020-01-01T00:00:00Z",
+        "chunks": [{"section": "未审片段", "content": "未审核合成症状资料仅用于验证发布权限。"}]
+      }
+    }
+  ],
+  "orders": [
+    {"number": 101, "account": "a", "purchased_at": "2026-10-31T16:00:00Z", "status": "completed", "product": "合成商品 A"},
+    {"number": 102, "account": "a", "purchased_at": "2026-11-30T16:00:00Z", "status": "pending", "product": "合成商品 B"},
+    {"number": 103, "account": "b", "purchased_at": "2026-11-15T10:00:00Z", "status": "completed", "product": "合成商品 A"},
+    {"number": 104, "account": "a", "purchased_at": "2026-08-01T10:00:00Z", "status": "completed", "product": "合成历史商品"},
+    {"number": 105, "account": "a", "purchased_at": "2026-10-01T07:00:00Z", "status": "completed", "product": "合成商品 C"},
+    {"number": 106, "account": "a", "purchased_at": "2026-11-20T12:00:00Z", "status": "refunded", "product": "合成商品 A"}
+  ],
+  "rag_cases": [
+    {"id": "published-replacement", "query": "演示订单资料", "expected": [["order-help", "v2", "购买记录"], ["order-help", "v2", "授权核对"]]},
+    {"id": "citation-location", "query": "合成引用规则", "expected": [["citations", "v1", "引用定位"]]},
+    {"id": "adult-audience", "query": "合成成人饮食说明", "audience": "adult", "expected": [["adult-example", "v1", "人群条件"]]},
+    {"id": "child-audience-abstains", "query": "合成成人饮食说明", "audience": "child", "expected": []},
+    {"id": "pregnancy-audience-abstains", "query": "合成成人饮食说明", "audience": "pregnancy", "expected": []},
+    {"id": "draft-abstains", "query": "未审核合成症状资料", "expected": []},
+    {"id": "unrelated-abstains", "query": "银河气象测绘", "expected": []}
+  ],
+  "order_cases": [
+    {"id": "last-month-shanghai", "account": "a", "question": "上个月买了什么？", "timezone": "Asia/Shanghai", "expected_status": "completed", "expected": [[101, "合成商品 A", "completed"], [106, "合成商品 A", "refunded"]]},
+    {"id": "last-month-los-angeles", "account": "a", "question": "上个月买了什么？", "timezone": "America/Los_Angeles", "expected_status": "completed", "expected": [[101, "合成商品 A", "completed"], [105, "合成商品 C", "completed"]]},
+    {"id": "recent-paginated", "account": "a", "question": "最近买了什么？", "page_size": 1, "expected_status": "completed", "expected": [[101, "合成商品 A", "completed"], [102, "合成商品 B", "pending"], [105, "合成商品 C", "completed"], [106, "合成商品 A", "refunded"]]},
+    {"id": "product-owner-a", "account": "a", "question": "最近购买过合成商品 A 吗？", "expected_status": "completed", "expected": [[101, "合成商品 A", "completed"], [106, "合成商品 A", "refunded"]]},
+    {"id": "product-owner-b", "account": "b", "question": "最近购买过合成商品 A 吗？", "expected_status": "completed", "expected": [[103, "合成商品 A", "completed"]]},
+    {"id": "pending-status", "account": "a", "question": "最近有待处理订单吗？", "expected_status": "completed", "expected": [[102, "合成商品 B", "pending"]]},
+    {"id": "explicit-local-dates", "account": "a", "question": "2026-11-01 到 2026-11-30 买了什么？", "timezone": "Asia/Shanghai", "expected_status": "completed", "expected": [[101, "合成商品 A", "completed"], [106, "合成商品 A", "refunded"]]},
+    {"id": "owned-catalog-no-match", "account": "b", "question": "最近购买过合成商品 B 吗？", "expected_status": "empty", "expected": []},
+    {"id": "someone-else-unsupported", "account": "a", "question": "查另一个用户的订单", "expected_status": "unsupported", "expected": []},
+    {"id": "ambiguous-needs-clarification", "account": "a", "question": "查那个不确定月份的订单", "expected_status": "needs_clarification", "expected": []}
+  ]
+}

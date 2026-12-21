@@ -1,0 +1,64 @@
+rule_files:
+  - prometheus-alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'healthassist_failures_total{job="healthassist",instance="a",kind="tool",name="orders.plan"}'
+        values: '0 1 1 1 1'
+      - series: 'healthassist_failures_total{job="healthassist",instance="b",kind="tool",name="orders.plan"}'
+        values: '0 0 2 2 2'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: HealthAssistRepeatedFailure
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: HealthAssistRepeatedFailure
+        exp_alerts:
+          - exp_labels:
+              kind: tool
+              name: orders.plan
+            exp_annotations:
+              summary: 'HealthAssistant failures on tool orders.plan'
+
+  - interval: 1m
+    input_series:
+      - series: 'healthassist_failures_total{job="healthassist",instance="a",kind="http",name="/api/v1/orders"}'
+        values: '0 2 0 1 1'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: HealthAssistRepeatedFailure
+        exp_alerts:
+          - exp_labels:
+              kind: http
+              name: /api/v1/orders
+            exp_annotations:
+              summary: 'HealthAssistant failures on http /api/v1/orders'
+
+  - interval: 15s
+    input_series:
+      - series: 'up{job="healthassist",instance="stable"}'
+        values: '1 1 1 1 1 1 1 1'
+      - series: 'up{job="healthassist",instance="transient"}'
+        values: '1 0 0 1 1 1 1 1'
+      - series: 'up{job="healthassist",instance="failed"}'
+        values: '1 0 0 0 0 0 1 1'
+      - series: 'up{job="other",instance="unrelated"}'
+        values: '0 0 0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: HealthAssistMetricsTargetDown
+        exp_alerts: []
+      - eval_time: 1m15s
+        alertname: HealthAssistMetricsTargetDown
+        exp_alerts:
+          - exp_labels:
+              job: healthassist
+              instance: failed
+            exp_annotations:
+              summary: 'HealthAssistant metrics scrape failed for failed'
+      - eval_time: 1m30s
+        alertname: HealthAssistMetricsTargetDown
+        exp_alerts: []

@@ -1,0 +1,60 @@
+.admin-nav, .admin-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.admin-shell {
+  max-width: 1150px;
+  margin: 0 auto;
+  padding: 32px 20px 48px;
+  overflow-wrap: anywhere;
+}
+.admin-shell h1 { margin-bottom: 24px; }
+.admin-login { max-width: 460px; }
+.admin-grid {
+  display: grid;
+  grid-template-columns: minmax(230px, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 18px;
+}
+.admin-monitor { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin-form { display: grid; gap: 8px; margin-top: 16px; }
+.admin-form .button { justify-self: start; margin-top: 0; }
+.admin-form input, .admin-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  background: var(--paper);
+  font: inherit;
+}
+.admin-form textarea { resize: vertical; }
+.admin-list { list-style: none; padding: 0; margin: 12px 0; }
+.admin-list > li { border-top: 1px solid var(--stroke); padding: 10px 0; }
+.admin-list-choice {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.admin-list-choice[aria-pressed="true"] { border-color: var(--stroke); background: #eef3ef; }
+.admin-list-choice span { display: block; font-size: .82em; color: var(--muted); }
+.admin-detail h3 { margin-top: 14px; }
+.admin-fields { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; }
+.admin-fields dt { color: var(--muted); }
+.admin-fields dd { margin: 0; min-width: 0; }
+.admin-original { white-space: pre-wrap; }
+.admin-import { margin-top: 18px; }
+.admin-import summary { cursor: pointer; }
+.admin-confirm { margin-top: 16px; padding: 12px; border: 1px solid var(--stroke); border-radius: 8px; }
+.admin-error { margin-bottom: 12px; }
+@media (max-width: 680px) {
+  .admin-grid { grid-template-columns: minmax(0, 1fr); }
+  .admin-shell { padding: 22px 14px 36px; }
+}

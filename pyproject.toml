@@ -1,0 +1,39 @@
+[project]
+name = "healthassist"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.13,<2",
+    "cryptography>=44,<48",
+    "fastapi>=0.115,<1",
+    "httpx>=0.28,<1",
+    "langgraph>=1.0,<2",
+    "opentelemetry-sdk>=1.31,<2",
+    "pgvector>=0.3.6,<1",
+    "psycopg[binary]>=3.2,<4",
+    "pydantic>=2.7,<3",
+    "PyJWT[crypto]>=2.12,<3",
+    "sqlalchemy>=2,<3",
+    "tzdata>=2025.2",
+    "uvicorn>=0.34,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4,<9", "ruff>=0.11,<1", "pyright>=1.1,<2"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["healthassist*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.pyright]
+include = ["healthassist", "migrations", "tests"]

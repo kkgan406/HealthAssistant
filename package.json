@@ -1,0 +1,28 @@
+{
+  "name": "healthassistant-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit -p tsconfig.web.json && vite build",
+    "lint": "eslint frontend/src",
+    "test:unit": "node --disable-warning=ExperimentalWarning --test frontend/tests/*.test.ts",
+    "test:browser": "playwright test",
+    "generate:api": "python -m examples.export_web_contract frontend/.openapi.json && openapi-typescript frontend/.openapi.json --output frontend/src/api-schema.d.ts"
+  },
+  "dependencies": {
+    "vue": "3.5.24"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@types/node": "24.10.0",
+    "@vitejs/plugin-vue": "6.0.2",
+    "eslint": "9.39.1",
+    "eslint-plugin-vue": "10.5.1",
+    "openapi-typescript": "7.10.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.46.4",
+    "vite": "7.2.2",
+    "vue-tsc": "3.1.4"
+  }
+}

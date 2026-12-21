@@ -1,0 +1,110 @@
+services:
+  db:
+    image: pgvector/pgvector@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+    environment:
+      POSTGRES_DB: healthassist
+      POSTGRES_PASSWORD: ${HEALTHASSIST_COMPOSE_DB_PASSWORD:?set the migration password}
+      HEALTHASSIST_COMPOSE_APP_PASSWORD: ${HEALTHASSIST_COMPOSE_APP_PASSWORD:?set the application password}
+      HEALTHASSIST_COMPOSE_READER_PASSWORD: ${HEALTHASSIST_COMPOSE_READER_PASSWORD:?set the order reader password}
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./deploy/init_roles.sql:/docker-entrypoint-initdb.d/10-init-roles.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "healthassist"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    networks: [storage]
+
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME:-healthassistant}-api:local
+    pull_policy: never
+    command: ["sh", "-ec", "python -m alembic upgrade head && python deploy/grant_roles.py"]
+    environment:
+      HEALTHASSIST_DATABASE_URL: postgresql+psycopg://postgres:${HEALTHASSIST_COMPOSE_DB_PASSWORD}@db:5432/healthassist
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [storage]
+
+  api:
+    image: ${COMPOSE_PROJECT_NAME:-healthassistant}-api:local
+    build:
+      context: .
+      target: api
+    command:
+      - python
+      - -m
+      - uvicorn
+      - healthassist.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --no-access-log
+      - --proxy-headers
+      - --forwarded-allow-ips
+      - ${HEALTHASSIST_COMPOSE_PROXY_IP:-172.30.240.2}
+    environment:
+      - HEALTHASSIST_DATABASE_URL=postgresql+psycopg://healthassist_app:${HEALTHASSIST_COMPOSE_APP_PASSWORD}@db:5432/healthassist?connect_timeout=2
+      - HEALTHASSIST_ORDER_DATABASE_URL=postgresql+psycopg://healthassist_order_reader:${HEALTHASSIST_COMPOSE_READER_PASSWORD}@db:5432/healthassist?connect_timeout=2
+      - HEALTHASSIST_MESSAGE_KEY=${HEALTHASSIST_MESSAGE_KEY:?set the message key}
+      - HEALTHASSIST_PROFILE_KEY=${HEALTHASSIST_PROFILE_KEY:?set the profile key}
+      - HEALTHASSIST_DEMO_TOKEN_A
+      - HEALTHASSIST_DEMO_TOKEN_B
+      - HEALTHASSIST_PLATFORM_ISSUER
+      - HEALTHASSIST_PLATFORM_AUDIENCE
+      - HEALTHASSIST_PLATFORM_JWKS_URL
+      - HEALTHASSIST_KNOWLEDGE_REVIEWER_IDS
+      - HEALTHASSIST_OPERATIONS_ADMIN_IDS
+      - HEALTHASSIST_METRICS_READER_IDS
+      - HEALTHASSIST_PUBLIC_QUERIES_PER_MINUTE
+      - HEALTHASSIST_USER_QUERIES_PER_MINUTE
+      - HEALTHASSIST_QUERY_LIMIT_SHARED_KEY
+      - HEALTHASSIST_ORDER_MODEL_URL
+      - HEALTHASSIST_ORDER_MODEL_NAME
+      - HEALTHASSIST_ORDER_MODEL_API_KEY
+      - HEALTHASSIST_KNOWLEDGE_ANSWER_URL
+      - HEALTHASSIST_KNOWLEDGE_ANSWER_MODEL
+      - HEALTHASSIST_KNOWLEDGE_ANSWER_API_KEY
+      - HEALTHASSIST_EMBEDDING_URL
+      - HEALTHASSIST_EMBEDDING_MODEL
+      - HEALTHASSIST_EMBEDDING_API_KEY
+      - HEALTHASSIST_RERANK_URL
+      - HEALTHASSIST_RERANK_MODEL
+      - HEALTHASSIST_RERANK_API_KEY
+      - HEALTHASSIST_RERANK_MIN_SCORE
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=2).close()"]
+      interval: 4s
+      timeout: 3s
+      retries: 15
+    networks: [edge, storage]
+
+  web:
+    build:
+      context: .
+      target: web
+    ports:
+      - "127.0.0.1:${HEALTHASSIST_COMPOSE_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      edge:
+        ipv4_address: ${HEALTHASSIST_COMPOSE_PROXY_IP:-172.30.240.2}
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: ${HEALTHASSIST_COMPOSE_EDGE_SUBNET:-172.30.240.0/24}
+          ip_range: ${HEALTHASSIST_COMPOSE_EDGE_DYNAMIC_RANGE:-172.30.240.128/25}
+  storage:
+    internal: true
+
+volumes:
+  database:

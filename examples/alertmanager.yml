@@ -1,0 +1,17 @@
+route:
+  receiver: unrouted
+  group_by: [alertname, job, instance]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 4h
+  routes:
+    - receiver: healthassist-ops
+      matchers:
+        - 'alertname=~"HealthAssist(MetricsTargetDown|RepeatedFailure)"'
+
+receivers:
+  - name: unrouted
+  - name: healthassist-ops
+    webhook_configs:
+      - url: https://ops-webhook.example.invalid/healthassist-alerts
+        send_resolved: true

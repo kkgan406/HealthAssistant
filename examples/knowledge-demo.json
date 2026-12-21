@@ -1,0 +1,14 @@
+{
+  "source_key": "synthetic-order-help",
+  "version": "v1",
+  "title": "合成订单资料",
+  "source": "智康助手内部合成演示",
+  "audience": "general",
+  "effective_at": "2026-01-01T00:00:00Z",
+  "chunks": [
+    {
+      "section": "第 1 节 · 订单记录",
+      "content": "合成订单资料用于演示引用查阅。订单只记录购买行为。"
+    }
+  ]
+}
